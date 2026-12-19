@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>觉醒都市银行 · 多人连线</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Noto+Sans+SC:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#0c0f1a);--card:light-dark(#fff,#161b2b);--ink:light-dark(#10142a,#eef1ff);--mute:light-dark(#5a6080,#9aa2c4);--line:light-dark(#d9ddef,#2a3150);--blue:#2f5bff;--pink:#ff3d7f;--ok:#14a36b;--bad:#e5333f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Orbitron,"Noto Sans SC",sans-serif}
+h2{font-size:18px;margin:0 0 10px}
+button,select,input{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 14px}
+button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff}button.k{background:var(--pink);border-color:var(--pink);color:#fff}button:disabled{opacity:.4;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mute{color:var(--mute);font-size:14px}
+.neg{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+header h1{font-size:clamp(22px,4vw,34px);line-height:1.05;margin:0}
+header .meta{font-size:15px;opacity:.92}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+#turn{font-size:clamp(20px,3.4vw,28px);font-weight:800}
+#net{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffb020;margin-right:6px;vertical-align:middle}
+#net.on{background:#3dff9a}
+</style>
+<header><div class="wrap">
+  <div><h1>觉醒都市银行</h1>
+    <div class="meta"><span id="net"></span><span id="roomtxt">未连线</span> · 第 <b id="round" class="num">1</b> 轮 · 轮到 <span id="turn">—</span></div>
+    <div class="meta">我是 <b id="mename">—</b> <button id="who" style="min-height:32px;padding:0 10px;font-size:14px">切换</button></div>
+  </div>
+  <div class="row"><button id="undo">撤销</button><button id="next" style="background:#fff;color:var(--blue)">下一位 ›</button></div>
+</div></header>
+
+<section id="lobby" class="wrap"><div class="box" style="max-width:520px">
+  <h2>加入游戏房间</h2>
+  <p class="mute">同一桌的人输入同一个房间号码，就会看到同一本账。</p>
+  <div class="row"><input id="roomin" inputmode="numeric" maxlength="6" placeholder="房间号码，例如 2088" style="width:200px"><button class="p" id="join">加入</button></div>
+  <div class="row" style="margin-top:10px"><button id="mk">建立新房间</button><span class="mute" id="lobbymsg"></span></div>
+</div></section>
+
+<style>
+#setup{display:none}
+#setup .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:12px 0}
+#setup .grid div{display:grid;gap:6px}
+</style>
+<section id="setup" class="wrap"><div class="box">
+  <h2>开新局</h2>
+  <p class="mute">由一个人设置就好，其他人的手机会自动跟上。</p>
+  <div class="row"><label>玩家人数 <select id="np"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+  <label>起始资金 <input id="start" type="number" value="15000" step="1000" style="width:130px"></label></div>
+  <div class="grid" id="pset"></div>
+  <button class="p" id="go">开始游戏</button>
+</div></section>
+
+<style>
+#game{display:none}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+#scanbox input{flex:1 1 160px}
+#panel{margin-top:12px;border:2px solid var(--blue);border-radius:14px;padding:14px;display:none}
+#panel h3{margin:0 0 4px;font-size:20px}
+#panel .row{margin-top:10px}
+#video{width:100%;max-height:300px;border-radius:12px;display:none;background:#000;margin-top:10px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px}
+.pl.on{border:2px solid var(--pink)}
+.pl.me{background:color-mix(in srgb,var(--blue) 10%,var(--card))}
+.pl.dead{opacity:.45}
+.pl .cash{font-size:26px;font-weight:800;text-align:end}
+.pl .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cd{display:inline-flex;gap:3px}.cd i{width:12px;height:12px;border-radius:3px;background:var(--line)}.cd i.f{background:var(--pink)}
+.dist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.lot{border:1px solid var(--line);border-left:6px solid;border-radius:10px;padding:6px 8px;font-size:14px;text-align:start;min-height:52px;font-weight:400}
+.lot b{display:block;font-size:14px}
+#log{max-height:260px;overflow:auto;font-size:14px;margin:0;padding-left:18px}
+.chips button{min-height:40px;font-size:15px}
+</style>
+<section id="game" class="wrap">
+ <div class="main">
+  <div>
+   <div class="box" id="scanbox">
+    <h2>扫码结算</h2>
+    <div class="row">
+      <input id="code" placeholder="扫码枪直接扫，或输入 L05 / P2 / F03" autocomplete="off">
+      <button class="p" id="ok">确定</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="k" id="live">实时扫码</button>
+      <input type="file" id="photo" accept="image/*" capture="environment" hidden><button id="photobtn">拍照扫码</button>
+      <span class="mute" id="scanmsg"></span>
+    </div>
+    <video id="video" playsinline muted></video>
+    <div id="panel"></div>
+   </div>
+
+   <div class="box" style="margin-top:16px">
+    <h2>快捷操作（我）</h2>
+    <div class="row chips">
+      <button data-q="2000|经过起点">经过起点 +2000</button>
+      <button data-q="3000|停在起点">停在起点 +3000</button>
+      <button data-q="-1000|空港买道具">空港买道具 −1000</button>
+      <button data-q="-500|离开隔离区">离开隔离区 −500</button>
+      <button data-q="-1000|能源税">能源税 −1000</button>
+      <button data-q="-2000|数据税">数据税 −2000</button>
+      <button data-q="5000|黑市贷款">黑市贷款 +5000</button>
+      <button data-q="-6500|还黑市贷款">还贷款 −6500</button>
+    </div>
+   </div>
+
+   <div class="box" style="margin-top:16px">
+    <h2>地产（点一下＝扫这张卡）</h2>
+    <div class="dist" id="lots"></div>
+   </div>
+  </div>
+
+  <div>
+   <div class="box">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">玩家</h2><span class="mute">大字＝现金 · 小字＝总资产</span></div>
+    <div id="players" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:6px"><button id="rank">结算排名</button><button id="new">重开新局</button><button id="leave">离开房间</button></div>
+   </div>
+   <div class="box" style="margin-top:16px">
+    <h2>流水记录</h2>
+    <ol id="log"></ol>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(5,8,20,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#modal .box{max-width:460px;width:100%;max-height:90vh;overflow:auto}
+#modal h2{font-size:24px}
+</style>
+<div id="modal"><div class="box"><div id="mbody"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="p" id="mclose">知道了</button></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, runTransaction, set, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ===== Firebase 设置（你的项目） ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyAM29R2PMxJ1UShjz_PknNs7a9bo_XAtKE",
+  authDomain: "awaken-city.firebaseapp.com",
+  databaseURL: "https://awaken-city-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "awaken-city",
+  storageBucket: "awaken-city.firebasestorage.app",
+  messagingSenderId: "1015642169574",
+  appId: "1:1015642169574:web:567a8fcaab64d8a6815b27"
+};
+const db = getDatabase(initializeApp(firebaseConfig));
+
+/* ===== 游戏资料 ===== */
+const D=[
+ {n:'锈带旧城',c:'#8b5a2b',p:600,r:40,b:500},
+ {n:'霓虹夜市',c:'#5ec8f2',p:1000,r:60,b:500},
+ {n:'仿生医疗区',c:'#ff7fb6',p:1400,r:100,b:1000},
+ {n:'无人机港',c:'#ff9a2e',p:1800,r:140,b:1000},
+ {n:'量子学院',c:'#e8303a',p:2200,r:180,b:1500},
+ {n:'浮空花园',c:'#f5d02a',p:2600,r:220,b:1500},
+ {n:'AI中枢',c:'#2bb673',p:3000,r:260,b:2000},
+ {n:'星港天穹',c:'#2a3f9e',p:3500,r:350,b:2000}];
+const CELLS=[[1,3,4],[6,8,9],[11,13,14],[16,18,19],[21,23,24],[26,27,29],[31,32,34],[37,38,39]];
+const LOTS=[];
+D.forEach((d,i)=>CELLS[i].forEach((cell,j)=>LOTS.push({id:'L'+String(i*3+j+1).padStart(2,'0'),name:d.n+' '+'ABC'[j],d:i,cell,price:d.p})));
+['北','东','南','西'].forEach((s,i)=>LOTS.push({id:'S'+(i+1),name:'传送站·'+s,d:-1,cell:5+10*i,price:2000}));
+const LOT=Object.fromEntries(LOTS.map(l=>[l.id,l]));
+const MULT=[1,5,12,25,40];
+const LV=['空地','1 舱','2 舱','3 舱','摩天塔'];
+const ROLES=[
+ ['相位行者','瞬移',4,'移到任一传送站或前方 1–12 格内任意格'],
+ ['拆迁机甲','粒子夷平',6,'拆光一块他人地产的建筑，地主拿回 50% 造价（前 3 轮不能用）'],
+ ['时间掌控者','时光回溯',3,'让任一玩家刚掷的骰子重掷'],
+ ['骇客','资金入侵',5,'从现金最多的玩家处转走 15% 现金（上限 3000）'],
+ ['引力师','重力牵引',5,'把一位玩家拉到自己前后 3 格内'],
+ ['纳米工程师','瞬间建造',4,'免费在自己任一地产盖 1 个住宅舱'],
+ ['数据先知','预知未来',2,'查看命运或机会牌堆顶 3 张并重排'],
+ ['护盾律师','绝对豁免',5,'本次租金或罚款全免'],
+ ['镜像复制者','技能拷贝',6,'复制上一位玩家刚用过的技能'],
+ ['磁暴使者','EMP 停电',5,'指定一个区，2 轮内收不到租金']];
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(n<0?'−':'')+'₡'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+
+let S=null, room=null, roomRef=null, unsub=null, myId=null, seenStorm=0;
+
+/* ===== 资料整理（Firebase 会把空的物件删掉） ===== */
+function norm(x){
+  x=x||{};x.props=x.props||{};x.emp=x.emp||{};x.log=x.log||[];x.undo=x.undo||[];
+  x.players=Array.isArray(x.players)?x.players:Object.values(x.players||{});
+  Object.values(x.props).forEach(st=>{st.lv=st.lv||0;st.m=!!st.m});
+  return x;
+}
+function log(m){S.log.unshift('R'+S.round+' · '+m);if(S.log.length>150)S.log.length=150}
+const live=()=>S.players.filter(p=>!p.dead);
+const cur=()=>S.players[S.turn];
+const P=id=>S.players[id];
+const me=()=>(myId==null||myId==='host')?cur():(P(myId)||cur());
+function money(p,amt,why){p.cash+=amt;log(p.name+' '+(amt>=0?'+':'')+fmt(amt)+(why?'（'+why+'）':''))}
+function transfer(a,b,amt,why){a.cash-=amt;b.cash+=amt;log(a.name+' → '+b.name+' '+fmt(amt)+(why?'（'+why+'）':''))}
+function owned(pid){return LOTS.filter(l=>S.props[l.id]?.o===pid)}
+function bldCost(l,lv){const b=D[l.d].b;return lv<=3?lv*b:5*b}
+function assets(p){return p.cash+owned(p.id).reduce((s,l)=>{const st=S.props[l.id];return s+(st.m?l.price/2:l.price)+(l.d>=0?bldCost(l,st.lv):0)},0)}
+function fullSet(d,pid){return CELLS[d].every((_,j)=>S.props['L'+String(d*3+j+1).padStart(2,'0')]?.o===pid)}
+function counts(pid){let h=0,t=0;owned(pid).forEach(l=>{const v=S.props[l.id].lv;if(v===4)t++;else h+=v});return{h,t}}
+function rent(l){
+  const st=S.props[l.id];if(!st||st.o==null||st.m)return 0;
+  let r;
+  if(l.d<0){const n=owned(st.o).filter(x=>x.d<0).length;r=250*2**(n-1)}
+  else{if((S.emp[l.d]||0)>=S.round)return 0;r=D[l.d].r*(st.lv===0&&fullSet(l.d,st.o)?2:MULT[st.lv])}
+  return S.storm2===S.round?r*2:r}
+
+/* ===== 同步写入：每次操作都是一笔「交易」，多台手机同时按也不会算错 ===== */
+function act(fn){
+  if(!roomRef)return Promise.resolve();
+  let out;
+  return runTransaction(roomRef,curv=>{
+    if(!curv)return curv;
+    S=norm(curv);
+    const before=JSON.stringify({...S,undo:null});
+    out=fn();
+    S.undo.push(before);if(S.undo.length>20)S.undo.shift();
+    return JSON.parse(JSON.stringify(S));
+  }).then(()=>out).catch(e=>{msg('同步失败：'+e.message)});
+}
+
+/* ===== 卡牌（效果算在「我」身上） ===== */
+const richest=()=>live().reduce((a,b)=>b.cash>a.cash?b:a);
+const poorest=()=>live().reduce((a,b)=>b.cash<a.cash?b:a);
+const d6=()=>1+Math.floor(Math.random()*6);
+function repair(per,tw,why){const p=me(),c=counts(p.id),amt=c.h*per+c.t*tw;money(p,-amt,why+'：'+c.h+' 舱 '+c.t+' 塔');return amt}
+const CARDS={
+ F01:['股市崩盘','现金最多的玩家失去 30% 现金',()=>{const r=richest();money(r,-Math.round(r.cash*.3),'股市崩盘');return r.name+' 失去 30%'}],
+ F02:['救济金','现金最少的玩家 +5000',()=>{const r=poorest();money(r,5000,'救济金');return r.name+' +₡5,000'}],
+ F03:['遗产继承','你 +4000',()=>{money(me(),4000,'遗产继承')}],
+ F04:['劫富济贫','若你现金最少，与最多者平分两人现金',()=>{const p=me(),lo=poorest(),hi=richest();if(lo.id!==p.id)return '你不是现金最少的玩家，无效';const avg=Math.round((p.cash+hi.cash)/2);log(p.name+' 与 '+hi.name+' 平分现金 → 各 '+fmt(avg));p.cash=hi.cash=avg}],
+ F05:['均富政策','所有玩家现金相加后平分',()=>{const L=live(),avg=Math.round(L.reduce((s,p)=>s+p.cash,0)/L.length);L.forEach(p=>p.cash=avg);log('均富政策：每人现金 → '+fmt(avg))}],
+ F06:['众筹成功','每位玩家给你 800',()=>{const p=me();live().forEach(o=>o.id!==p.id&&transfer(o,p,800,'众筹'))}],
+ F07:['意外赔偿','你给每位玩家 800',()=>{const p=me();live().forEach(o=>o.id!==p.id&&transfer(p,o,800,'赔偿'))}],
+ F08:['星际彩票','掷骰，点数 × 1000',()=>{const n=d6();money(me(),n*1000,'彩票掷出 '+n);return '掷出 '+n+'，获得 '+fmt(n*1000)}],
+ F09:['数据税查核','每舱 400，每塔 1500',()=>'共付 '+fmt(repair(400,1500,'数据税查核'))],
+ F10:['黑洞吞噬','选一块自己的地产，建筑全部消失（在地产面板操作）',null],
+ F11:['地产国有化','最便宜的无建筑地产收归银行，退半价',()=>{const p=me(),c=owned(p.id).filter(l=>S.props[l.id].lv===0).sort((a,b)=>a.price-b.price)[0];if(!c)return '你没有空地，无效';delete S.props[c.id];money(p,c.price/2,c.name+' 国有化');return c.name+' 收归银行'}],
+ F12:['AI 叛变','直接进入数据隔离区',null],
+ F13:['时空裂缝','与任一玩家交换棋子位置',null],
+ F14:['觉醒暴走','立刻发动技能，无视冷却',()=>{log(me().name+' 觉醒暴走，立即发动技能')}],
+ F15:['能力封印','你的技能冷却设为最大',()=>{const p=me();p.cd=ROLES[p.role][2];log(p.name+' 技能被封印')}],
+ F16:['重生计划','回到起点，领 3000',()=>{money(me(),3000,'重生计划')}],
+ C01:['投资回报','+1500',()=>{money(me(),1500,'投资回报')}],
+ C02:['银行系统错误','+2000',()=>{money(me(),2000,'银行错误')}],
+ C03:['超速罚单','−500',()=>{money(me(),-500,'超速罚单')}],
+ C04:['义体维修费','−1000',()=>{money(me(),-1000,'义体维修')}],
+ C05:['生日快乐','每位玩家给你 300',()=>{const p=me();live().forEach(o=>o.id!==p.id&&transfer(o,p,300,'生日'))}],
+ C06:['物业维修','每舱 250，每塔 1000',()=>'共付 '+fmt(repair(250,1000,'物业维修'))],
+ C07:['冷却加速','技能冷却 −1',()=>{const p=me();p.cd=Math.max(0,p.cd-1);log(p.name+' 冷却 −1')}],
+ C08:['补给空投','获得 1 张道具卡',null],C09:['补给空投','获得 1 张道具卡',null],
+ C10:['隔离解除卡','留着，需要时离开隔离区',null],
+ C11:['光速通勤','前进到起点，领 2000',()=>{money(me(),2000,'光速通勤')}],
+ C12:['最近的传送站','前进到最近的传送站；有主则付双倍租金（扫该传送站，勾选×2）',null],
+ C13:['倒车','后退 3 格',null],C14:['夜市巡礼','前往霓虹夜市（第 6 格）',null],
+ C15:['天穹邀请','前往星港天穹（第 39 格）',null],C16:['自由飞行','前往自由空港',null]};
+const STORM=[
+ ['太阳风','本轮每人技能可用两次',()=>{}],
+ ['地价暴涨','本轮所有租金 ×2',()=>{S.storm2=S.round}],
+ ['系统崩溃','本轮不能使用道具卡',()=>{}],
+ ['全民基本收入','每人 +1500',()=>live().forEach(p=>money(p,1500,'基本收入'))],
+ ['城市地震','每塔 1000、每舱 200 维修费',()=>live().forEach(p=>{const c=counts(p.id),a=c.h*200+c.t*1000;if(a)money(p,-a,'地震维修')})],
+ ['混乱传送','所有棋子顺时针换到下一位玩家的位置',()=>{}]];
+
+/* ===== 面板 ===== */
+let openPanel=null; // 记住目前打开的面板，资料更新时自动刷新
+function panel(html){const el=$('panel');el.innerHTML=html;el.style.display='block'}
+function closePanel(){openPanel=null;$('panel').style.display='none'}
+function msg(t){$('scanmsg').textContent=t}
+
+function scan(raw){
+  const code=String(raw||'').trim().toUpperCase().replace(/^NC:/,'');
+  if(!S||!S.started)return;
+  if(/^P[1-6]$/.test(code)){const p=S.players[+code[1]-1];if(!p)return msg('这局没有 '+code);openPanel=['p',p.id];return showPlayer(p.id)}
+  if(LOT[code]){openPanel=['l',code];return showLot(code)}
+  if(CARDS[code]){openPanel=['c',code];return showCard(code)}
+  msg('看不懂这个码：'+code);
+}
+
+function showLot(id){
+  const l=LOT[id],st=S.props[id],p=me(),d=l.d>=0?D[l.d]:null;
+  let h='<h3 style="border-left:8px solid '+(d?d.c:'#888')+';padding-left:8px">'+esc(l.name)+'</h3><div class="mute">第 '+l.cell+' 格 · 地价 '+fmt(l.price)+(d?' · 每舱 '+fmt(d.b):'')+'</div>';
+  if(!st){h+='<p>无人拥有。</p><div class="row"><button class="p" data-a="buy">'+esc(p.name)+' 买下 '+fmt(l.price)+'</button></div>';}
+  else{
+    const o=P(st.o),r=rent(l);
+    h+='<p>地主 <b>'+esc(o.name)+'</b> · '+(l.d<0?owned(o.id).filter(x=>x.d<0).length+' 座传送站':LV[st.lv]+(st.lv===0&&fullSet(l.d,o.id)?'（已集齐 ×2）':''))+(st.m?' · <b class="neg">抵押中</b>':'')+(l.d>=0&&(S.emp[l.d]||0)>=S.round?' · <b class="neg">EMP 停电</b>':'')+'</p>';
+    if(st.o!==p.id){
+      h+='<div class="row"><label class="row" style="gap:6px"><input type="checkbox" id="x2" style="min-height:auto;width:22px;height:22px">租金×2</label><label class="row" style="gap:6px"><input type="checkbox" id="free" style="min-height:auto;width:22px;height:22px">护盾免付</label></div>';
+      h+='<div class="row"><button class="k" data-a="rent">'+esc(p.name)+' 付租 '+fmt(r)+'</button><button data-a="force">收购令（1.5 倍）</button></div>';
+      if(l.d>=0)h+='<div class="row"><button data-a="raze">技能：夷平建筑</button><button data-a="drone">道具：拆 1 舱</button></div>';
+    }else if(l.d>=0){
+      const fs=fullSet(l.d,p.id);
+      h+='<div class="row"><button class="p" data-a="build" '+(st.lv<3&&fs&&!st.m?'':'disabled')+'>盖 1 舱 '+fmt(d.b)+'</button><button class="p" data-a="tower" '+(st.lv===3&&!st.m?'':'disabled')+'>升级摩天塔 '+fmt(d.b*2)+'</button><button data-a="nano" '+(st.lv<3&&!st.m?'':'disabled')+'>技能：免费盖 1 舱</button></div>';
+      if(!fs)h+='<div class="mute">集齐'+esc(d.n)+'三块地才能正常盖楼</div>';
+      h+='<div class="row"><button data-a="sell" '+(st.lv?'':'disabled')+'>卖 1 级建筑（半价）</button><button data-a="hole" '+(st.lv?'':'disabled')+'>黑洞吞噬（清空）</button></div>';
+    }
+    h+='<div class="row"><button data-a="mort">'+(st.m?'赎回（原价一半 +10%）':'抵押给银行（拿半价）')+'</button><button data-a="release">退回银行</button></div>';
+  }
+  panel(h);
+  $('panel').onclick=e=>{const a=e.target.dataset.a;if(!a)return;
+    const x2=$('x2')?.checked, free=$('free')?.checked;
+    act(()=>{const p=me(),st=S.props[id],o=st&&P(st.o),d=l.d>=0?D[l.d]:null;
+      if(a==='buy'){if(st)return;S.props[id]={o:p.id,lv:0,m:false};money(p,-l.price,'买 '+l.name)}
+      if(!st)return;
+      if(a==='rent'){let r=rent(l);if(x2)r*=2;if(free){log(p.name+' 用护盾免付 '+l.name+' 的租金');return}transfer(p,o,r,l.name+' 租金')}
+      if(a==='force'){if(st.lv)return;transfer(p,o,l.price*1.5,'收购 '+l.name);st.o=p.id}
+      if(a==='raze'){const v=bldCost(l,st.lv);st.lv=0;money(o,v/2,l.name+' 被夷平，退一半造价')}
+      if(a==='drone'){if(st.lv<1||st.lv>3)return;st.lv--;log(l.name+' 被拆 1 舱')}
+      if(a==='build'){st.lv++;money(p,-d.b,l.name+' 盖舱')}
+      if(a==='tower'){st.lv=4;money(p,-d.b*2,l.name+' 升级摩天塔')}
+      if(a==='nano'){st.lv++;log(p.name+' 瞬间建造：'+l.name+' +1 舱')}
+      if(a==='sell'){const v=st.lv===4?2*d.b:d.b;st.lv=st.lv===4?3:st.lv-1;money(o,v/2,'卖 '+l.name+' 建筑')}
+      if(a==='hole'){st.lv=0;log(l.name+' 被黑洞吞噬')}
+      if(a==='mort'){if(st.m){st.m=false;money(o,-Math.round(l.price*.55),'赎回 '+l.name)}else{st.m=true;money(o,l.price/2,'抵押 '+l.name)}}
+      if(a==='release'){delete S.props[id];log(l.name+' 退回银行')}
+    });
+  };
+}
+
+function showPlayer(id){
+  const t=P(id),p=me(),R=ROLES[t.role],same=t.id===p.id;
+  let h='<h3>'+esc(t.name)+'</h3><div class="mute">'+esc(R[0])+' · 现金 '+fmt(t.cash)+' · 总资产 '+fmt(assets(t))+'</div>';
+  h+='<div class="row"><input id="amt" type="number" inputmode="numeric" placeholder="金额" style="width:140px"></div><div class="row">';
+  if(!same)h+='<button class="k" data-a="pt">'+esc(p.name)+' 付给 '+esc(t.name)+'</button><button data-a="tp">'+esc(t.name)+' 付给 '+esc(p.name)+'</button>';
+  h+='<button data-a="bk">银行给 '+esc(t.name)+'</button><button data-a="tb">'+esc(t.name)+' 付给银行</button></div>';
+  h+='<div class="row"><button data-a="dead">'+(t.dead?'取消破产':'宣布破产')+'</button></div>';
+  panel(h);
+  $('panel').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const v=Math.abs(+$('amt').value||0);
+    if(a!=='dead'&&!v)return msg('先输入金额');
+    act(()=>{const t=P(id),p=me();
+      if(a==='pt')transfer(p,t,v);if(a==='tp')transfer(t,p,v);if(a==='bk')money(t,v,'银行');if(a==='tb')money(t,-v,'付给银行');
+      if(a==='dead'){t.dead=!t.dead;if(t.dead){owned(t.id).forEach(l=>delete S.props[l.id]);log(t.name+' 破产，地产退回银行')}else log(t.name+' 取消破产')}});
+  };
+}
+
+function showCard(code){
+  const c=CARDS[code],kind=code[0]==='F'?'命运':'机会';
+  let h='<h3>'+kind+' '+code+'：'+esc(c[0])+'</h3><p>'+esc(c[1])+'</p>';
+  h+=c[2]?'<div class="row"><button class="k" data-a="do">对 '+esc(me().name)+' 执行</button></div>':'<div class="mute">这张卡不用算钱，照卡面执行即可。</div>';
+  panel(h);
+  $('panel').onclick=e=>{if(e.target.dataset.a!=='do')return;openPanel=null;
+    act(c[2]).then(r=>panel('<h3>'+kind+'：'+esc(c[0])+'</h3><p>已结算。'+(r?esc(r):'')+'</p>'))};
+}
+
+/* ===== 回合 ===== */
+function nextTurn(){
+  closePanel();
+  act(()=>{
+    let i=S.turn,guard=0;
+    do{i=(i+1)%S.players.length;if(i===0)S.round++;}while(S.players[i].dead&&++guard<10);
+    S.turn=i;const p=cur();if(p.cd>0)p.cd--;
+    log('—— 轮到 '+p.name+' ——');
+    if(S.round%5===0&&S.stormDone!==S.round&&i===S.players.findIndex(x=>!x.dead)){
+      S.stormDone=S.round;live().forEach(x=>x.cd=0);const n=d6(),s=STORM[n-1];s[2]();log('觉醒风暴（'+n+'）：'+s[0]);
+      S.storm={seq:(S.storm?.seq||0)+1,html:'<h2>觉醒风暴！</h2><p>所有人技能冷却清零。</p><p>掷出 <b class="num">'+n+'</b>：<b>'+s[0]+'</b> —— '+s[1]+'</p><p class="mute">从现金最少的玩家开始依次决定是否发动技能。</p>'};
+    }
+  });
+}
+function modal(h){$('mbody').innerHTML=h;$('modal').style.display='flex'}
+$('mclose').onclick=()=>$('modal').style.display='none';
+
+function useSkill(id){
+  const R=ROLES[P(id).role];
+  act(()=>{const p=P(id);p.cd=R[2];log(p.name+' 发动「'+R[1]+'」');
+    if(R[0]==='骇客'){const others=live().filter(x=>x.id!==p.id);if(!others.length)return;const r=others.reduce((a,b)=>b.cash>a.cash?b:a),v=Math.min(3000,Math.round(Math.max(0,r.cash)*.15));transfer(r,p,v,'资金入侵')}
+  });
+  if(R[0]==='磁暴使者')modal('<h2>EMP 停电</h2><p>选一个区，2 轮内收不到租：</p><div class="row">'+D.map((d,i)=>'<button data-emp="'+i+'" style="border-left:6px solid '+d.c+'">'+d.n+'</button>').join('')+'</div>');
+  else if(['拆迁机甲','纳米工程师'].includes(R[0]))msg('点目标地产，用面板里的技能按钮');
+}
+
+/* ===== 画面 ===== */
+function render(){
+  const inRoom=!!room;
+  $('lobby').style.display=inRoom?'none':'block';
+  $('roomtxt').textContent=inRoom?'房间 '+room:'未连线';
+  if(!inRoom||!S){$('setup').style.display='none';$('game').style.display='none';return}
+  if(!S.started){$('setup').style.display='block';$('game').style.display='none';$('turn').textContent='—';$('mename').textContent='—';return}
+  $('setup').style.display='none';$('game').style.display='block';
+  $('round').textContent=S.round;$('turn').textContent=cur().name;
+  $('mename').textContent=myId==null?'（还没选）':myId==='host'?'庄家（替当前玩家操作）':P(myId)?.name;
+  const mid=me().id;
+  $('players').innerHTML=S.players.map(p=>{const R=ROLES[p.role],max=R[2];
+    return '<div class="pl'+(p.id===S.turn?' on':'')+(p.id===mid?' me':'')+(p.dead?' dead':'')+'"><div><b>P'+(p.id+1)+' '+esc(p.name)+(p.id===mid?'（我）':'')+'</b><div class="mute">'+esc(R[0])+' ·「'+esc(R[1])+'」</div></div><div><div class="cash num '+(p.cash<0?'neg':'')+'">'+fmt(p.cash)+'</div><div class="mute" style="text-align:end">总 '+fmt(assets(p))+'</div></div>'+
+    '<div class="sub"><span class="cd">'+Array.from({length:max},(_,i)=>'<i class="'+(i<p.cd?'f':'')+'"></i>').join('')+'</span><span class="mute">'+(p.cd?'冷却 '+p.cd:'可发动')+'</span>'+
+    '<button data-sk="'+p.id+'" '+(p.cd||p.dead?'disabled':'')+' class="'+(p.cd?'':'k')+'" style="min-height:36px">发动技能</button><button data-pp="'+p.id+'" style="min-height:36px">转账</button><span class="mute">'+esc(R[3])+'</span></div></div>'}).join('');
+  $('lots').innerHTML=LOTS.map(l=>{const st=S.props[l.id],c=l.d>=0?D[l.d].c:'#888';return '<button class="lot" data-l="'+l.id+'" style="border-left-color:'+c+'"><b>'+esc(l.name)+'</b>'+(st&&P(st.o)?esc(P(st.o).name)+' · '+(l.d<0?'站':LV[st.lv])+(st.m?' · 抵押':''):'<span class="mute">'+fmt(l.price)+'</span>')+'</button>'}).join('');
+  $('log').innerHTML=S.log.slice(0,100).map(m=>'<li>'+esc(m)+'</li>').join('');
+  // 正在看的面板跟着资料更新
+  if(openPanel){const [k,v]=openPanel;if(k==='l')showLot(v);if(k==='p'&&P(v))showPlayer(v)}
+  // 觉醒风暴：每台手机都会弹出
+  if(S.storm&&S.storm.seq>seenStorm){seenStorm=S.storm.seq;ls.set('jx_storm_'+room,seenStorm);modal(S.storm.html)}
+  if(myId==null)pickMe();
+}
+function pickMe(){
+  modal('<h2>你是哪位玩家？</h2><p class="mute">选好后，这台手机按「付租」「买地」都会算在你身上。</p><div class="row">'+
+    S.players.map(p=>'<button class="p" data-me="'+p.id+'">P'+(p.id+1)+' '+esc(p.name)+'</button>').join('')+
+    '<button data-me="host">庄家（一台机替大家操作）</button></div>');
+}
+
+/* ===== 房间 ===== */
+function joinRoom(code){
+  code=String(code||'').replace(/\D/g,'');
+  if(code.length<3)return $('lobbymsg').textContent='房间号码至少 3 位数字';
+  if(unsub)unsub();
+  room=code;roomRef=ref(db,'rooms/'+code);ls.set('jx_room',code);
+  const saved=ls.get('jx_me_'+code);myId=saved==null?null:(saved==='host'?'host':+saved);
+  seenStorm=+(ls.get('jx_storm_'+code)||0);
+  unsub=onValue(roomRef,snap=>{
+    $('net').classList.add('on');
+    const v=snap.val();
+    S=v?norm(v):{started:false,props:{},emp:{},log:[],undo:[],players:[]};
+    render();
+  },err=>{$('net').classList.remove('on');$('lobbymsg').textContent='连线失败：'+err.message;});
+  render();
+}
+$('join').onclick=()=>joinRoom($('roomin').value);
+$('roomin').onkeydown=e=>{if(e.key==='Enter')joinRoom($('roomin').value)};
+$('mk').onclick=async()=>{
+  for(let t=0;t<5;t++){const c=String(1000+Math.floor(Math.random()*9000));const s=await get(ref(db,'rooms/'+c));if(!s.exists()||!s.val().started){joinRoom(c);return}}
+  $('lobbymsg').textContent='请再按一次';
+};
+$('leave').onclick=()=>{if(unsub)unsub();unsub=null;room=null;roomRef=null;S=null;ls.del('jx_room');closePanel();render()};
+$('who').onclick=()=>{if(S?.started)pickMe()};
+
+/* ===== 开局 ===== */
+function buildSetup(){
+  const n=+$('np').value;
+  $('pset').innerHTML=Array.from({length:n},(_,i)=>'<div><b>P'+(i+1)+'</b><input id="pn'+i+'" value="玩家'+(i+1)+'"><select id="pr'+i+'">'+ROLES.map((r,j)=>'<option value="'+j+'"'+(j===i?' selected':'')+'>'+r[0]+'（冷却 '+r[2]+'）</option>').join('')+'</select></div>').join('');
+}
+$('np').onchange=buildSetup;
+$('go').onclick=()=>{const n=+$('np').value,c=+$('start').value||15000;
+  const st={started:true,round:1,turn:0,props:{},emp:{},undo:[],log:['R1 · 开局：'+n+' 人，每人 '+fmt(c)],
+    players:Array.from({length:n},(_,i)=>({id:i,name:$('pn'+i).value.trim()||'玩家'+(i+1),role:+$('pr'+i).value,cash:c,cd:0,dead:false}))};
+  set(roomRef,st);
+};
+
+/* ===== 各种按钮 ===== */
+$('players').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.sk)useSkill(+b.dataset.sk);if(b.dataset.pp){openPanel=['p',+b.dataset.pp];showPlayer(+b.dataset.pp)}};
+$('lots').onclick=e=>{const b=e.target.closest('[data-l]');if(b){openPanel=['l',b.dataset.l];showLot(b.dataset.l);$('panel').scrollIntoView({block:'nearest',behavior:'smooth'})}};
+document.querySelector('.chips').onclick=e=>{const q=e.target.dataset.q;if(!q)return;const[v,w]=q.split('|');act(()=>money(me(),+v,w))};
+$('next').onclick=()=>S?.started&&nextTurn();
+$('undo').onclick=()=>{if(!roomRef)return;runTransaction(roomRef,c=>{if(!c)return c;c=norm(c);if(!c.undo.length)return;const prev=JSON.parse(c.undo.pop());prev.undo=c.undo;prev.storm=c.storm||null;return prev}).then(r=>msg(r.committed?'已撤销':'没有可撤销的操作'))};
+$('rank').onclick=()=>{const L=[...S.players].sort((a,b)=>assets(b)-assets(a));modal('<h2>总资产排名</h2><ol>'+L.map(p=>'<li><b>'+esc(p.name)+'</b> '+fmt(assets(p))+'<span class="mute">（现金 '+fmt(p.cash)+'）</span></li>').join('')+'</ol>')};
+$('new').onclick=()=>modal('<h2>重开新局？</h2><p>这个房间的账目会清空，所有人的手机都会回到开局画面。</p><button class="k" id="reset">确定重开</button>');
+$('mbody').onclick=e=>{
+  const t=e.target;
+  if(t.dataset.emp!=null){const i=+t.dataset.emp;act(()=>{S.emp[i]=S.round+2;log(D[i].n+' 停电至第 '+(S.round+2)+' 轮')});$('modal').style.display='none'}
+  if(t.dataset.me!=null){myId=t.dataset.me==='host'?'host':+t.dataset.me;ls.set('jx_me_'+room,String(myId));$('modal').style.display='none';closePanel();render()}
+  if(t.id==='reset'){set(roomRef,{started:false});$('modal').style.display='none';closePanel()}
+};
+
+/* ===== 扫码 ===== */
+$('ok').onclick=()=>{scan($('code').value);$('code').value=''};
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('ok').click()}});
+$('photobtn').onclick=()=>$('photo').click();
+$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('识别中…');
+  try{const img=await createImageBitmap(f),k=Math.min(1,1400/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;const g=cv.getContext('2d');g.drawImage(img,0,0,cv.width,cv.height);
+    const r=window.jsQR&&jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r){msg('扫到 '+r.data);scan(r.data)}else msg('没找到 QR 码，靠近一点再拍')}catch(err){msg('读取照片失败')}
+  e.target.value=''};
+let stream=null;
+$('live').onclick=async()=>{const v=$('video');
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;v.style.display='none';$('live').textContent='实时扫码';return}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;v.style.display='block';await v.play();$('live').textContent='关闭镜头';
+    const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});let last='',lt=0;
+    const tick=()=>{if(!stream)return;if(v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight;g.drawImage(v,0,0);const r=jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r&&(r.data!==last||Date.now()-lt>3000)){last=r.data;lt=Date.now();msg('扫到 '+r.data);scan(r.data)}}requestAnimationFrame(tick)};tick();
+  }catch(err){stream=null;msg('打不开镜头，请允许相机权限，或改用「拍照扫码」')}};
+
+/* ===== 启动 ===== */
+buildSetup();
+const last=ls.get('jx_room');if(last){$('roomin').value=last;joinRoom(last)}else render();
+</script>
+</body>
+</html>
